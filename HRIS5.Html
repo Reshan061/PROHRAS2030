@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>HR Attendance System 2026</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+body{
+font-family:Arial;
+background:#f2f2f2;
+padding:20px;
+}
+
+.box{
+background:white;
+padding:15px;
+margin-bottom:15px;
+border-radius:8px;
+}
+
+input,select,button{
+padding:7px;
+margin:5px;
+}
+
+button{
+background:#0066cc;
+color:white;
+border:0;
+cursor:pointer;
+}
+
+table{
+border-collapse:collapse;
+background:white;
+}
+
+th,td{
+border:1px solid #777;
+padding:5px;
+text-align:center;
+}
+
+.dashboard{
+font-size:18px;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>HR Attendance System 2026</h2>
+
+
+<div class="box">
+
+<select id="monthSelect" onchange="generateDays();loadAttendance();dashboard();">
+
+<option value="01">January</option>
+<option value="02">February</option>
+<option value="03">March</option>
+<option value="04">April</option>
+<option value="05">May</option>
+<option value="06">June</option>
+<option value="07">July</option>
+<option value="08">August</option>
+<option value="09">September</option>
+<option value="10">October</option>
+<option value="11">November</option>
+<option value="12">December</option>
+
+</select>
+
+
+<br>
+
+<input id="branch" placeholder="Enter Branch Name">
+
+<button onclick="addBranch()">Add Branch</button>
+
+
+<br>
+
+
+<input id="employee" placeholder="Enter Employee Name">
+
+<select id="branchList"></select>
+
+<button onclick="addEmployee()">Add Employee</button>
+
+
+<br>
+
+
+<select id="employeeList" onchange="loadAttendance()"></select>
+
+
+</div>
+
+
+<div class="box">
+
+
+<table>
+
+<tr id="days"></tr>
+
+<tr id="attendance"></tr>
+
+</table>
+
+
+<br>
+
+<button onclick="saveAttendance()">Save Attendance</button>
+
+<button onclick="exportExcel()">Export Excel</button>
+
+
+</div>
+
+
+
+<div class="box dashboard">
+
+<h3>Company Dashboard</h3>
+
+Total Employees :
+<span id="totalEmp">0</span>
+
+<br>
+
+Attendance :
+<span id="percentage">0%</span>
+
+
+</div>
+
+
+
+<script>
+
+
+let db=JSON.parse(localStorage.getItem("HR_DATA"))
+|| {branches:[]};
+
+
+
+const types=[
+
+["P","Present"],
+["A","Absent"],
+["L","Leave"],
+["SUN","Sunday"],
+["POD","Poya Day"],
+["HOD","Holiday"]
+
+];
+
+
+
+// Days count
+
+function daysCount(month){
+
+return new Date(2026,month,0).getDate();
+
+}
+
+
+
+// Create attendance table
+
+function generateDays(){
+
+let month=document.getElementById("monthSelect").value;
+
+let days=daysCount(Number(month));
+
+
+let d=document.getElementById("days");
+
+let a=document.getElementById("attendance");
+
+
+d.innerHTML="";
+a.innerHTML="";
+
+
+for(let i=1;i<=days;i++){
+
+
+let th=document.createElement("th");
+
+th.innerHTML=i;
+
+d.appendChild(th);
+
+
+
+let td=document.createElement("td");
+
+
+let s=document.createElement("select");
+
+
+types.forEach(t=>{
+
+let op=document.createElement("option");
+
+op.value=t[0];
+
+op.text=t[0]+"-"+t[1];
+
+s.appendChild(op);
+
+
+});
+
+
+td.appendChild(s);
+
+a.appendChild(td);
+
+
+}
+
+
+}
+
+
+
+// Add Branch
+
+function addBranch(){
+
+let name=document.getElementById("branch").value;
+
+
+if(!name)return;
+
+
+db.branches.push({
+
+name:name,
+
+employees:[]
+
+});
+
+
+save();
+
+branchLoad();
+
+
+}
+
+
+
+// Add Employee
+
+
+function addEmployee(){
+
+
+let name=document.getElementById("employee").value;
+
+let b=document.getElementById("branchList").value;
+
+
+if(!name)return;
+
+
+db.branches[b].employees.push({
+
+name:name,
+
+attendance:{}
+
+
+});
+
+
+save();
+
+employeeLoad();
+
+
+dashboard();
+
+
+}
+
+
+
+// Save attendance
+
+
+function saveAttendance(){
+
+
+let emp=document.getElementById("employeeList").value;
+
+
+if(!emp)return;
+
+
+let x=emp.split("-");
+
+
+let month=document.getElementById("monthSelect").value;
+
+
+let key="2026-"+month;
+
+
+
+let selects=document.querySelectorAll("#attendance select");
+
+
+db.branches[x[0]].employees[x[1]].attendance[key]={};
+
+
+
+selects.forEach((s,i)=>{
+
+db.branches[x[0]].employees[x[1]].attendance[key][i+1]=s.value;
+
+
+});
+
+
+save();
+
+dashboard();
+
+
+alert("Attendance Saved");
+
+
+}
+
+
+
+// Load attendance
+
+
+function loadAttendance(){
+
+
+let emp=document.getElementById("employeeList").value;
+
+
+if(!emp)return;
+
+
+let x=emp.split("-");
+
+
+let key="2026-"+document.getElementById("monthSelect").value;
+
+
+let data=db.branches[x[0]].employees[x[1]].attendance[key]||{};
+
+
+
+let selects=document.querySelectorAll("#attendance select");
+
+
+
+selects.forEach((s,i)=>{
+
+s.value=data[i+1]||"P";
+
+
+});
+
+
+}
+
+
+
+
+// Dashboard
+
+
+function dashboard(){
+
+
+let total=0;
+
+let working=0;
+
+let present=0;
+
+
+let month=document.getElementById("monthSelect").value;
+
+let key="2026-"+month;
+
+
+
+db.branches.forEach(b=>{
+
+
+b.employees.forEach(e=>{
+
+
+total++;
+
+
+let d=e.attendance[key]||{};
+
+
+for(let x in d){
+
+
+working++;
+
+
+if(d[x]=="P") present++;
+
+
+}
+
+
+});
+
+
+});
+
+
+
+let per=working?((present/working)*100).toFixed(1):0;
+
+
+document.getElementById("totalEmp").innerHTML=total;
+
+document.getElementById("percentage").innerHTML=per+"%";
+
+
+}
+
+
+
+
+// Excel
+
+
+function exportExcel(){
+
+
+let month=document.getElementById("monthSelect").value;
+
+let key="2026-"+month;
+
+
+let data=[
+
+["Branch","Employee","Present","Absent","Leave","Sunday","Poya","Holiday"]
+
+];
+
+
+
+db.branches.forEach(b=>{
+
+
+b.employees.forEach(e=>{
+
+
+let c={P:0,A:0,L:0,SUN:0,POD:0,HOD:0};
+
+
+let att=e.attendance[key]||{};
+
+
+
+for(let x in att){
+
+if(c[att[x]]!==undefined)
+
+c[att[x]]++;
+
+}
+
+
+
+data.push([
+
+b.name,
+
+e.name,
+
+c.P,
+
+c.A,
+
+c.L,
+
+c.SUN,
+
+c.POD,
+
+c.HOD
+
+]);
+
+
+});
+
+
+});
+
+
+
+let wb=XLSX.utils.book_new();
+
+let ws=XLSX.utils.aoa_to_sheet(data);
+
+
+XLSX.utils.book_append_sheet(wb,ws,key);
+
+
+XLSX.writeFile(wb,"Attendance_"+key+".xlsx");
+
+
+}
+
+
+
+// Load branches
+
+
+function branchLoad(){
+
+let s=document.getElementById("branchList");
+
+s.innerHTML="";
+
+
+db.branches.forEach((b,i)=>{
+
+
+let o=document.createElement("option");
+
+o.value=i;
+
+o.text=b.name;
+
+s.appendChild(o);
+
+
+});
+
+
+}
+
+
+
+// Load employees
+
+
+function employeeLoad(){
+
+let s=document.getElementById("employeeList");
+
+s.innerHTML="";
+
+
+db.branches.forEach((b,bi)=>{
+
+
+b.employees.forEach((e,ei)=>{
+
+
+let o=document.createElement("option");
+
+
+o.value=bi+"-"+ei;
+
+
+o.text=b.name+" - "+e.name;
+
+
+s.appendChild(o);
+
+
+
+});
+
+
+});
+
+
+}
+
+
+
+
+function save(){
+
+localStorage.setItem("HR_DATA",JSON.stringify(db));
+
+}
+
+
+
+
+generateDays();
+
+branchLoad();
+
+employeeLoad();
+
+dashboard();
+
+
+</script>
+
+
+</body>
+</html>
